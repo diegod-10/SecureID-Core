@@ -1,0 +1,47 @@
+services:
+  init:
+    build: .
+    command: python scripts/init.py
+    volumes: [keys:/keys, dbpass:/dbpass]
+  db:
+    image: postgres:16-alpine
+    depends_on:
+      init: {condition: service_completed_successfully}
+    environment:
+      POSTGRES_DB: secureid
+      POSTGRES_PASSWORD_FILE: /dbpass/postgres
+    volumes:
+      - data:/var/lib/postgresql/data
+      - dbpass:/dbpass:ro
+      - ./app/db/init.sql:/docker-entrypoint-initdb.d/01-auth.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d secureid"]
+      interval: 3s
+      timeout: 3s
+      retries: 25
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 25
+  mail:
+    image: axllent/mailpit:v1.24
+    ports: ["127.0.0.1:8025:8025"]
+  api:
+    build: .
+    command: python -m scripts.start
+    environment:
+      JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:-}
+      MFA_KEY: ${MFA_KEY:-}
+    volumes: [keys:/keys:ro]
+    ports: ["127.0.0.1:8443:8443"]
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      mail: {condition: service_started}
+volumes:
+  data:
+  keys:
+  dbpass:
