@@ -37,7 +37,7 @@ class TestAuthentication(unittest.TestCase):
         }
 
         with patch.dict(os.environ, test_env):
-            cls.security = runpy.run_module("app.auth.security")
+            cls.security = runpy.run_path("app/auth/security.py")
 
     def setUp(self):
         now = int(time.time())
@@ -114,6 +114,42 @@ class TestAuthentication(unittest.TestCase):
         del self.claims["aud"]
         self.comprobar_rechazo()
 
+
+
+    def test_firma_rsa_no_confiable(self):
+        otra_clave = rsa.generate_private_key(
+            public_exponent=65537,
+            key_size=2048
+        )
+
+        with patch.dict(
+            self.security["identity"].__globals__,
+            {"public": otra_clave.public_key()}
+        ):
+            self.comprobar_rechazo()
+
+
+    def test_algoritmo_exclusivo_rs256(self):
+        with patch.object(
+            jwt, "decode", wraps=jwt.decode
+        ) as decoder:
+            self.verificar()
+            opciones = decoder.call_args.kwargs
+            self.assertEqual(
+                opciones["algorithms"], ["RS256"]
+            )
+
+    def test_verificacion_firma_habilitada(self):
+        with patch.object(
+            jwt, "decode", wraps=jwt.decode
+        ) as decoder:
+            self.verificar()
+            opciones = decoder.call_args.kwargs.get(
+                "options", {}
+            )
+            self.assertTrue(
+                opciones.get("verify_signature", True)
+            )
 
 if __name__ == "__main__":
     unittest.main()
