@@ -35,6 +35,9 @@ services:
     environment:
       JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:-}
       MFA_KEY: ${MFA_KEY:-}
+      AUTHZ_TZ: ${AUTHZ_TZ:-America/Panama}
+      AUTHZ_HORARIO: ${AUTHZ_HORARIO:-07:00-18:00}
+      AUTHZ_REDES_ADMIN: ${AUTHZ_REDES_ADMIN:-127.0.0.0/8,::1/128,172.16.0.0/12}
     volumes: [keys:/keys:ro]
     ports: ["127.0.0.1:8443:8443"]
     depends_on:
