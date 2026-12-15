@@ -37,7 +37,7 @@ class TestAuthentication(unittest.TestCase):
         }
 
         with patch.dict(os.environ, test_env):
-            cls.security = runpy.run_module("app.auth.security")
+            cls.security = runpy.run_path("app/auth/security.py")
 
     def setUp(self):
         now = int(time.time())
