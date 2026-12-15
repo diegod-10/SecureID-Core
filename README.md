@@ -2,38 +2,67 @@
 
 ## Arranque local en WSL Ubuntu
 
-Extrae el ZIP y entra a la carpeta SecureID-Core. Desde una terminal con Docker Compose v2 y acceso al motor Docker:
+
+Clona el repositorio oficial desde una terminal con Git,
+Docker Compose y acceso al motor Docker.
 
 ```bash
+git clone https://github.com/diegod-10/SecureID-Core.git
+cd SecureID-Core
 docker compose up --build -d
-docker compose ps
+docker compose ps -a
 docker compose exec api python -m scripts.demo
 ```
+
 
 La API y Swagger están en https://localhost:8443/docs. La demo genera un certificado local autofirmado. En el navegador revisa la excepción para localhost. La prueba automática confía directamente en el certificado generado. Deja pasar un minuto entre varias ejecuciones de la demo para que venza la ventana de Redis. Para detener los servicios conservando cuentas y claves usa `docker compose down`.
 
 El inicializador genera claves RSA, una clave AES y contraseñas independientes para PostgreSQL y la aplicación. Los volúmenes las conservan al reiniciar. El lanzador entrega las claves al proceso FastAPI mediante variables de entorno. Puedes sustituir JWT_PRIVATE_KEY y MFA_KEY mediante un .env local siguiendo .env.example. Conserva la clave AES mientras haya cuentas inscritas en MFA.
 
+
 ## Repositorio y coordinación
 
-El ZIP incluye una instantánea del código y **secureid.bundle**, un repositorio Git portable con main, auth, authz, infra y docs. Para trabajar con las ramas desde WSL:
+Repositorio oficial:
+https://github.com/diegod-10/SecureID-Core
 
-```bash
-git clone -b auth secureid.bundle ../secureid-equipo
-cd ../secureid-equipo
-git branch -a
-```
+La rama main contiene los módulos integrados de
+autenticación, autorización e infraestructura.
 
-Las cinco ramas parten de la implementación entregada para que cada compañero pueda arrancar la API. Para publicar, crea un repositorio vacío en la cuenta u organización acordada. Dentro del clon ejecuta lo siguiente sustituyendo URL_DEL_REPO por su URL:
+### Distribución de responsabilidades
 
-```bash
-git remote rename origin entrega
-git remote add origin URL_DEL_REPO
-git push origin 'refs/remotes/entrega/main:refs/heads/main' 'refs/heads/auth:refs/heads/auth' 'refs/remotes/entrega/authz:refs/heads/authz' 'refs/remotes/entrega/infra:refs/heads/infra' 'refs/remotes/entrega/docs:refs/heads/docs'
-git branch --set-upstream-to=origin/auth auth
-```
+| Integrante | Responsabilidad |
+|---|---|
+| Diego | Autenticación, JWT, MFA y sesiones |
+| Jorge | Autorización RBAC, ABAC, PDP y PEP |
+| Aileen | Infraestructura, base de datos, endpoints y pruebas |
+| Diana | Auditoría persistente y documentación de políticas |
 
-Invita a los compañeros con sus cuentas confirmadas. Jorge importa get_current_user(request) de app.auth.security desde su middleware. Devuelve id, rol e ip. app/authz/policy.py contiene la interfaz provisional que deniega por defecto. Aileen extiende app/db/init.sql y app/api/endpoints. Diana sustituye app/audit/events.py por su adaptador a audit_log. Esta entrega cubre el módulo de Diego. El equipo debe integrar las políticas, las tablas de negocio y la auditoría persistente.
+### Integración de los módulos
+
+La autenticación proporciona la identidad del usuario
+mediante get_current_user(request).
+
+El middleware global PEP intercepta las solicitudes
+y aplica las decisiones del PDP mediante las políticas
+RBAC y ABAC implementadas.
+
+Los endpoints de negocio utilizan filtro_propiedad()
+para restringir el acceso a los recursos según su
+propietario mediante owner_id.
+
+Las tablas de negocio y los endpoints se encuentran
+integrados en la rama principal.
+
+La auditoría persistente debe verificarse una vez
+incorporado el módulo correspondiente.
+
+### Control de versiones
+
+El equipo utiliza GitHub para gestionar los cambios.
+Las modificaciones se desarrollan en ramas independientes
+y se integran a main mediante Pull Requests revisados
+por los integrantes del equipo.
+
 
 ## Recorrido manual en Swagger
 
