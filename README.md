@@ -237,3 +237,13 @@ conservar la información del sistema.
 
 Las pruebas deben realizarse exclusivamente en
 entornos propios y autorizados.
+
+## Documentación técnica
+
+La documentación detallada de los módulos de SecureID Core
+se encuentra disponible en los siguientes enlaces:
+
+| Módulo | Documentación |
+|---|---|
+| Autenticación, JWT, MFA y sesiones | [Autenticación](docs/autenticacion.md) |
+| Autorización, RBAC, ABAC y PEP | [Autorización](docs/autorizacion.md) |
