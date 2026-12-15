@@ -64,6 +64,16 @@ y se integran a main mediante Pull Requests revisados
 por los integrantes del equipo.
 
 
+## Aprovisionamiento del primer administrador
+
+Todas las cuentas nacen como `empleado`. El primer administrador se crea una sola vez con:
+
+```bash
+docker compose exec api python -m scripts.primer_admin --email admin@example.org
+```
+
+La cuenta debe estar registrada antes. El script se niega si ya existe un administrador, revoca las sesiones de la cuenta y registra la operación en auditoría. Los demás roles se asignan con `PUT /usuarios/{user_id}/rol`. Detalles en [docs/aprovisionamiento.md](docs/aprovisionamiento.md).
+
 ## Recorrido manual en Swagger
 
 1. POST /register con email y password (12–128 caracteres). La cuenta nace como empleado. La BD guarda un hash Argon2id con sal.
@@ -247,3 +257,4 @@ se encuentra disponible en los siguientes enlaces:
 |---|---|
 | Autenticación, JWT, MFA y sesiones | [Autenticación](docs/autenticacion.md) |
 | Autorización, RBAC, ABAC y PEP | [Autorización](docs/autorizacion.md) |
+| Aprovisionamiento del primer administrador | [Aprovisionamiento](docs/aprovisionamiento.md) |
