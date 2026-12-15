@@ -1,4 +1,4 @@
-# SecureID Core · Entrega de Diego
+# SecureID Core — Proyecto Semestral de Ciberseguridad
 
 ## Arranque local en WSL Ubuntu
 
@@ -58,3 +58,153 @@ Invita a los compañeros con sus cuentas confirmadas. Jorge importa get_current_
 
 Para la sustentación muestra primero /me sin credenciales y después con la sesión de Diego. Explica que tu módulo acredita quién hace la solicitud. Jorge toma esa identidad y decide si esa persona puede realizar la acción sobre el recurso. Puedes demostrar la diferencia entre el bloqueo por cuenta (PostgreSQL, cinco fallos, 15 minutos) y el límite por IP (Redis, cinco solicitudes por minuto). Son decisiones independientes. Confirma con Diana los tiempos de bloqueo y recuperación antes de cerrar la política del equipo.
 
+
+## Infraestructura y endpoints de negocio
+
+Responsable: Aileen Ng.
+
+### Arquitectura del sistema
+
+SecureID Core utiliza Docker Compose para desplegar
+los siguientes servicios:
+
+- FastAPI: API REST protegida mediante HTTPS.
+- PostgreSQL 16: almacenamiento persistente.
+- Redis 7: control de solicitudes.
+- Mailpit: simulación de correos electrónicos.
+- Init: generación de claves y credenciales.
+
+### Requisitos de instalación
+
+- Git.
+- Docker Desktop o Docker Engine.
+- Docker Compose v2 o compatible.
+- WSL 2 con Ubuntu para usuarios de Windows.
+- Navegador web.
+- Burp Suite Community Edition para pruebas locales.
+
+### Instalación desde GitHub
+
+```bash
+git clone https://github.com/diegod-10/SecureID-Core.git
+cd SecureID-Core
+git switch main
+docker compose up --build -d
+docker compose ps -a
+```
+
+Swagger:
+https://localhost:8443/docs
+
+Mailpit:
+http://localhost:8025
+
+### Base de datos
+
+La inicialización utiliza los siguientes archivos:
+
+- app/db/init.sql: usuarios y sesiones.
+- app/db/02-negocio.sql: documentos, reportes,
+  índices y permisos de negocio.
+
+Las tablas documentos y reportes utilizan identificadores
+UUID y una clave foránea owner_id vinculada a users.id.
+
+Los volúmenes de Docker conservan la información,
+las claves criptográficas y las credenciales.
+
+Para detener los servicios conservando los datos:
+
+```bash
+docker compose stop
+```
+
+Para reanudar los servicios:
+
+```bash
+docker compose up -d
+```
+
+### Endpoints de negocio
+
+| Método | Endpoint | Función |
+|---|---|---|
+| GET | /documentos | Listar documentos autorizados |
+| POST | /documentos | Crear documento |
+| GET | /documentos/{doc_id} | Consultar documento |
+| PUT | /documentos/{doc_id} | Editar documento |
+| DELETE | /documentos/{doc_id} | Eliminar documento |
+| GET | /reportes | Listar reportes |
+| POST | /reportes | Crear reporte |
+| GET | /usuarios | Listar usuarios |
+| PUT | /usuarios/{user_id}/rol | Cambiar rol |
+| DELETE | /usuarios/{user_id} | Eliminar usuario |
+
+### Medidas de seguridad
+
+- Integración con el middleware global PEP.
+- Control de acceso RBAC y ABAC.
+- Filtros de propiedad mediante owner_id.
+- Consultas SQL parametrizadas.
+- Validación de datos mediante Pydantic.
+- Asignación del propietario desde la identidad autenticada.
+- Rechazo de campos adicionales en las solicitudes.
+- Exclusión de contraseñas y secretos MFA de las
+  respuestas de los endpoints de usuarios.
+- Revocación de sesiones cuando cambia el rol.
+- Permisos de base de datos limitados a las operaciones
+  requeridas por la aplicación.
+
+### Configuración ABAC
+
+Zona horaria predeterminada: America/Panama.
+
+Horario predeterminado: 07:00-18:00.
+
+Las variables de configuración se encuentran documentadas
+en .env.example y docker-compose.yml.
+
+La API y Mailpit se publican únicamente en localhost.
+PostgreSQL y Redis no tienen puertos publicados hacia
+el anfitrión.
+
+### Resultados de las pruebas manuales
+
+| Comprobación | Resultado observado |
+|---|---|
+| Registro de empleados | HTTP 201 |
+| Inicio de sesión válido | HTTP 200 |
+| Solicitud sin autenticación | HTTP 401 |
+| Creación de documento propio | HTTP 201 |
+| Lectura de documento propio | HTTP 200 |
+| Lectura de documento ajeno | HTTP 404 |
+| Edición de documento propio | HTTP 200 |
+| Edición de documento ajeno | HTTP 404 |
+| Eliminación de documento ajeno | HTTP 404 |
+| Introducción de owner_id no permitido | HTTP 422 |
+| Acceso administrativo como empleado | HTTP 403 |
+
+### Pruebas con Burp Suite
+
+Se utilizó Burp Suite Community Edition sobre el entorno
+local del proyecto.
+
+Resultados observados:
+
+- Control de acceso horizontal: HTTP 404.
+- Restricción de funciones administrativas: HTTP 403.
+- Solicitudes sin autenticación: HTTP 401.
+
+Estas pruebas complementan las verificaciones automatizadas
+de autenticación y autorización desarrolladas por el equipo.
+
+### Consideraciones de seguridad
+
+No publicar archivos .env, contraseñas, tokens,
+claves privadas ni secretos MFA en GitHub.
+
+No eliminar los volúmenes de Docker si se desea
+conservar la información del sistema.
+
+Las pruebas deben realizarse exclusivamente en
+entornos propios y autorizados.
