@@ -14,6 +14,7 @@ services:
       - data:/var/lib/postgresql/data
       - dbpass:/dbpass:ro
       - ./app/db/init.sql:/docker-entrypoint-initdb.d/01-auth.sql:ro
+      - ./app/db/02-negocio.sql:/docker-entrypoint-initdb.d/02-negocio.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d secureid"]
       interval: 3s
@@ -48,3 +49,4 @@ volumes:
   data:
   keys:
   dbpass:
+
