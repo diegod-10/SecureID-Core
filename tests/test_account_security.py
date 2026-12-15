@@ -29,6 +29,8 @@ class TestAccountSecurity(unittest.TestCase):
         ).decode()
 
         test_env = {
+            "REDIS_HOST": "localhost",
+            "REDIS_PORT": "6379",
             "JWT_PRIVATE_KEY": private_key,
             "MFA_KEY": base64.urlsafe_b64encode(
                 secrets.token_bytes(32)

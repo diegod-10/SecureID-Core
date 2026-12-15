@@ -212,6 +212,8 @@ def test_todas_las_rutas_de_la_app_tienen_politica():
         serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
         serialization.NoEncryption()).decode())
     os.environ.setdefault("MFA_KEY", base64.urlsafe_b64encode(os.urandom(32)).decode())
+    os.environ.setdefault("REDIS_HOST", "localhost")
+    os.environ.setdefault("REDIS_PORT", "6379")
     os.environ.setdefault("DB_PASSWORD", "test")
     from app.main import app
 

@@ -22,13 +22,19 @@ dummy = hasher.hash(secrets.token_urlsafe(32))
 private = os.environ["JWT_PRIVATE_KEY"].replace("\\n", "\n").encode()
 public = serialization.load_pem_private_key(private, password=None).public_key()
 cipher = AESGCM(base64.urlsafe_b64decode(os.environ["MFA_KEY"]))
-cache = redis.Redis(host="redis", socket_timeout=3, socket_connect_timeout=3)
+cache = redis.Redis(
+    host=os.environ["REDIS_HOST"], port=int(os.environ["REDIS_PORT"]),
+    socket_timeout=3, socket_connect_timeout=3,
+)
 issuer = "secureid-core"
 audience = "secureid-api"
 
 def db():
-    return psycopg.connect(host="db", dbname="secureid", user="secureid_app",
-                           password=os.environ["DB_PASSWORD"], row_factory=dict_row)
+    return psycopg.connect(
+        host=os.environ["DB_HOST"], port=int(os.environ["DB_PORT"]),
+        dbname=os.environ["DB_NAME"], user=os.environ["DB_USER"],
+        password=os.environ["DB_PASSWORD"], row_factory=dict_row,
+    )
 
 def now():
     return datetime.now(timezone.utc)
