@@ -2,10 +2,14 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from app.auth.routes import router
+from app.api.endpoints import documentos, reportes, usuarios
 from app.authz.middleware import PEP
 
 app = FastAPI(title="SecureID Core")
 app.include_router(router)
+app.include_router(documentos.router)
+app.include_router(reportes.router)
+app.include_router(usuarios.router)
 # PEP global: intercepta todas las solicitudes antes de cualquier endpoint.
 app.add_middleware(PEP)
 
