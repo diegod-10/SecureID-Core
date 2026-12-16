@@ -11,6 +11,9 @@ PUBLICO = "publico"
 POLITICAS: dict[tuple[str, str], str | tuple[str, str]] = {
     # --- Infraestructura y documentación ---
     ("GET", "/health"): PUBLICO,
+    ("GET", "/"): PUBLICO,
+    ("GET", "/ui.css"): PUBLICO,
+    ("GET", "/ui.js"): PUBLICO,
     ("GET", "/docs"): PUBLICO,
     ("GET", "/docs/oauth2-redirect"): PUBLICO,
     ("GET", "/openapi.json"): PUBLICO,
