@@ -25,8 +25,8 @@ El inicializador genera claves RSA, una clave AES y contraseñas independientes 
 Repositorio oficial:
 https://github.com/diegod-10/SecureID-Core
 
-La rama main contiene los módulos integrados de
-autenticación, autorización e infraestructura.
+La rama main contiene los módulos integrados de autenticación, autorización infraestructura, endpoints de negocio, auditoría persistente y
+aprovisionamiento del primer administrador.
 
 ### Distribución de responsabilidades
 
@@ -53,8 +53,11 @@ propietario mediante owner_id.
 Las tablas de negocio y los endpoints se encuentran
 integrados en la rama principal.
 
-La auditoría persistente debe verificarse una vez
-incorporado el módulo correspondiente.
+La auditoría persistente se encuentra integrada en
+la rama principal. Los eventos de seguridad se
+almacenan en PostgreSQL mediante la tabla audit_log
+y pueden ser consultados por los usuarios autorizados
+a través del endpoint GET /audit.
 
 ### Control de versiones
 
@@ -143,8 +146,8 @@ http://localhost:8025
 La inicialización utiliza los siguientes archivos:
 
 - app/db/init.sql: usuarios y sesiones.
-- app/db/02-negocio.sql: documentos, reportes,
-  índices y permisos de negocio.
+- app/db/02-negocio.sql: documentos, reportes, índices y permisos de negocio.
+- app/db/03-audit.sql: tabla de auditoría persistente, índices y permisos de acceso al registro de eventos.
 
 Las tablas documentos y reportes utilizan identificadores
 UUID y una clave foránea owner_id vinculada a users.id.
@@ -248,6 +251,147 @@ conservar la información del sistema.
 Las pruebas deben realizarse exclusivamente en
 entornos propios y autorizados.
 
+
+## Auditoría persistente
+
+Responsable: Diana.
+
+La auditoría persistente permite registrar y consultar
+eventos relevantes de seguridad del sistema, proporcionando
+trazabilidad sobre las operaciones realizadas.
+
+### Tabla audit_log
+
+La tabla audit_log se encuentra implementada en
+app/db/03-audit.sql y almacena los eventos de seguridad
+generados por los módulos de la aplicación.
+
+Cuenta con índices asociados a:
+
+- user_id: identificación del usuario.
+- created_at: fecha y hora del evento.
+- tipo: clasificación del evento.
+
+La cuenta de base de datos secureid_app dispone únicamente
+de permisos SELECT e INSERT sobre audit_log.
+
+No dispone de permisos UPDATE, DELETE ni TRUNCATE sobre
+esta tabla, lo que protege los registros existentes
+frente a modificaciones o eliminaciones realizadas
+por la cuenta de la aplicación.
+
+
+Los registros de auditoría incluyen los siguientes campos:
+
+| Campo | Descripción |
+|---|---|
+| id | Identificador del registro de auditoría |
+| tipo | Tipo de evento de seguridad |
+| user_id | Identificador del usuario asociado al evento |
+| recurso | Recurso sobre el cual se realizó la operación |
+| resultado | Resultado de la operación |
+| ip | Dirección IP de origen |
+| created_at | Fecha y hora del evento |
+
+
+### Endpoint de auditoría
+
+| Método | Endpoint | Función |
+|---|---|---|
+| GET | /audit | Consultar registros de auditoría |
+
+El sistema dispone de 21 endpoints en total, incluyendo
+los 10 endpoints originales de autenticación y servicio,
+los 10 endpoints de negocio y el endpoint de auditoría.
+
+
+#### Parámetros de consulta
+
+| Parámetro | Valor predeterminado | Restricción |
+|---|---|---|
+| limit | 100 | Mínimo 1 y máximo 500 registros |
+| offset | 0 | Número de registros a omitir, mayor o igual a 0 |
+
+El endpoint utiliza paginación para limitar la cantidad
+de registros devueltos en cada consulta.
+
+Los eventos se presentan en orden descendente por
+created_at e id, mostrando primero los más recientes.
+
+Las consultas utilizan parámetros SQL para gestionar
+los valores de limit y offset de forma segura.
+
+
+### Restricciones de acceso
+
+El acceso al endpoint GET /audit está protegido mediante
+autenticación, RBAC y ABAC.
+
+| Rol | Consultar auditoría |
+|---|---|
+| Empleado | No permitido |
+| Gerente | No permitido |
+| Administrador | No permitido |
+| Auditor | Permitido, sujeto a ABAC |
+
+El usuario debe contar con una sesión válida, tener
+el rol auditor y realizar la solicitud desde una red
+permitida por AUTHZ_REDES_ADMIN.
+
+La restricción de horario laboral no aplica al auditor
+para la consulta de los registros de auditoría.
+
+La prohibición de acceso al administrador aplica el
+principio de separación de funciones, evitando que
+quien administra el sistema se audite a sí mismo.
+
+### Integración con los módulos de seguridad
+
+La función log_event() registra de manera persistente
+los eventos generados por el sistema.
+
+El middleware PEP registra las decisiones de autorización
+y los rechazos de autenticación.
+
+Si falla el registro de auditoría requerido por el PEP,
+la solicitud responde HTTP 500 y no llega al endpoint,
+aplicando el principio de fallo cerrado.
+
+El aprovisionamiento del primer administrador registra
+su evento de auditoría dentro de la misma transacción
+que realiza el cambio de rol y la revocación de sesiones.
+
+### Resultados esperados de seguridad
+
+| Comprobación | Resultado esperado |
+|---|---|
+| Auditor autorizado desde una red permitida | HTTP 200 |
+| Empleado consulta auditoría | HTTP 403 |
+| Gerente consulta auditoría | HTTP 403 |
+| Administrador consulta auditoría | HTTP 403 |
+| Auditor desde una red no permitida | HTTP 403 |
+| Solicitud sin autenticación válida | HTTP 401 |
+
+Estas restricciones garantizan la separación de funciones,
+el mínimo privilegio y la trazabilidad de las operaciones.
+
+## Pruebas automatizadas
+
+El proyecto cuenta con 65 pruebas automatizadas que
+complementan las pruebas manuales realizadas mediante
+Swagger y Burp Suite.
+
+Las pruebas se encuentran organizadas en:
+
+- tests/test_auth.py
+- tests/test_account_security.py
+- tests/test_authz.py
+
+Las verificaciones incluyen autenticación, validación
+de JWT, seguridad de cuentas, control de acceso RBAC,
+políticas ABAC, middleware y eventos de auditoría.
+
+
 ## Documentación técnica
 
 La documentación detallada de los módulos de SecureID Core
@@ -258,3 +402,6 @@ se encuentra disponible en los siguientes enlaces:
 | Autenticación, JWT, MFA y sesiones | [Autenticación](docs/autenticacion.md) |
 | Autorización, RBAC, ABAC y PEP | [Autorización](docs/autorizacion.md) |
 | Aprovisionamiento del primer administrador | [Aprovisionamiento](docs/aprovisionamiento.md) |
+
+| Auditoría persistente y estructura de datos | [Esquema SQL](app/db/03-audit.sql) |
+| Endpoint de consulta de auditoría | [Implementación](app/audit/routes.py) |
