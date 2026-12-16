@@ -8,7 +8,7 @@ services:
     depends_on:
       init: {condition: service_completed_successfully}
     environment:
-      POSTGRES_DB: secureid
+      POSTGRES_DB: "${DB_NAME:-secureid}"
       POSTGRES_PASSWORD_FILE: /dbpass/postgres
     volumes:
       - data:/var/lib/postgresql/data
@@ -17,7 +17,7 @@ services:
       - ./app/db/02-negocio.sql:/docker-entrypoint-initdb.d/02-negocio.sql:ro
       - ./app/db/03-audit.sql:/docker-entrypoint-initdb.d/03-audit.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d secureid"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d \"$$POSTGRES_DB\""]
       interval: 3s
       timeout: 3s
       retries: 25
@@ -35,6 +35,14 @@ services:
     build: .
     command: python -m scripts.start
     environment:
+      DB_USER: secureid_app  # Rol creado y autorizado por los SQL de inicialización.
+      DB_HOST: "${DB_HOST:-db}"
+      DB_PORT: "${DB_PORT:-5432}"
+      DB_NAME: "${DB_NAME:-secureid}"
+      REDIS_HOST: "${REDIS_HOST:-redis}"
+      REDIS_PORT: "${REDIS_PORT:-6379}"
+      SMTP_HOST: "${SMTP_HOST:-mail}"
+      SMTP_PORT: "${SMTP_PORT:-1025}"
       JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:-}
       MFA_KEY: ${MFA_KEY:-}
       AUTHZ_TZ: ${AUTHZ_TZ:-America/Panama}

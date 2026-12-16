@@ -138,7 +138,9 @@ def reset_request(data: Address, request: Request):
             mail = EmailMessage()
             mail["From"], mail["To"], mail["Subject"] = "secureid@localhost", row["email"], "SecureID: recuperación"
             mail.set_content(f"Token válido por 10 minutos: {token}")
-            with smtplib.SMTP("mail", 1025, timeout=5) as smtp:
+            with smtplib.SMTP(
+                os.environ["SMTP_HOST"], int(os.environ["SMTP_PORT"]), timeout=5
+            ) as smtp:
                 smtp.send_message(mail)
     return {"mensaje": "Si la cuenta existe, recibirás instrucciones."}
 
