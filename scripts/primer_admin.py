@@ -15,19 +15,19 @@ Garantías:
   crear dos administradores.
 - Revoca todas las sesiones de la cuenta: los tokens emitidos antes del cambio
   dejan de valer.
-- Cada ejecución, aceptada o rechazada, se registra con log_event().
-- Usa la cuenta de la aplicación (secureid_app), no el superusuario postgres.
+- El evento de auditoría se inserta en audit_log dentro de la MISMA transacción
+  que el cambio de rol: si no se puede auditar, el cambio se revierte.
+  Los intentos rechazados también se auditan.
+- Usa la cuenta de la aplicación (secureid_app), no el superusuario postgres, y
+  no importa app.auth.security (que exige las claves JWT/MFA en el entorno).
 """
 import argparse
-import logging
 import os
 import sys
 from pathlib import Path
 
 import psycopg
 from psycopg.rows import dict_row
-
-from app.audit.events import log_event
 
 EVENTO = "aprovisionamiento_admin"
 RECURSO = "usuarios"
@@ -38,6 +38,14 @@ BLOQUEO = 7_314_001
 
 class Rechazado(Exception):
     pass
+
+
+def auditar(conn, user_id, resultado):
+    """Inserta el evento en audit_log usando la conexión (y transacción) recibida.
+    Mismas columnas que app.audit.events.log_event()."""
+    conn.execute(
+        "INSERT INTO audit_log (tipo, user_id, recurso, resultado, ip) VALUES (%s, %s, %s, %s, %s)",
+        (EVENTO, user_id, RECURSO, resultado, ORIGEN))
 
 
 def conectar():
@@ -65,6 +73,8 @@ def promover(conn, email):
             raise Rechazado("cuenta_no_registrada")
         revocadas = conn.execute(
             "DELETE FROM sessions WHERE user_id = %s", (usuario["id"],)).rowcount
+        # Dentro de la transacción: si el INSERT falla, el cambio de rol se revierte.
+        auditar(conn, usuario["id"], "permitido")
     return str(usuario["id"]), revocadas
 
 
@@ -72,20 +82,23 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Aprovisiona el primer administrador.")
     parser.add_argument("--email", required=True, help="correo de una cuenta ya registrada")
     email = parser.parse_args(argv).email.strip().lower()
-    # Mientras log_event sea el adaptador que escribe en el log, que se vea en consola.
-    logging.basicConfig(level=logging.INFO, format="%(message)s")
 
     try:
         with conectar() as conn:
-            user_id, revocadas = promover(conn, email)
-    except Rechazado as error:
-        log_event(EVENTO, None, RECURSO, f"denegado:{error}", ORIGEN)
-        print(f"Rechazado: {error}. No se modificó ninguna cuenta.", file=sys.stderr)
-        return 1
+            try:
+                user_id, revocadas = promover(conn, email)
+            except Rechazado as error:
+                # La transacción del cambio ya se revirtió; el rechazo se audita aparte.
+                with conn.transaction():
+                    auditar(conn, None, f"denegado:{error}")
+                print(f"Rechazado: {error}. No se modificó ninguna cuenta.", file=sys.stderr)
+                return 1
+    except psycopg.Error as error:
+        print(f"Error de base de datos, no se modificó ninguna cuenta: {error}", file=sys.stderr)
+        return 2
 
-    log_event(EVENTO, user_id, RECURSO, "permitido", ORIGEN)
     print(f"Administrador aprovisionado: {email} ({user_id}). "
-          f"Sesiones revocadas: {revocadas}.")
+          f"Sesiones revocadas: {revocadas}. Evento registrado en audit_log.")
     return 0
 
 

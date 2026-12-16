@@ -160,6 +160,12 @@ def test_pep_sin_token_401_sin_ejecutar_endpoint(cliente):
     assert cliente.ejecutados == []
 
 
+def test_pep_rechazo_401_queda_auditado(cliente):
+    assert cliente.get("/usuarios", headers={"Authorization": "Bearer falso"}).status_code == 401
+    assert cliente.eventos[-1] == ("autenticacion_rechazada", None, "usuarios:leer",
+                                   "denegado:401", "127.0.0.1")
+
+
 def test_pep_escalada_vertical_403_y_auditada(cliente):
     r = cliente.get("/usuarios", headers=h("t-emp"))
     assert r.status_code == 403 and cliente.ejecutados == []
