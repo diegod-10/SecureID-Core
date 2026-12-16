@@ -5,7 +5,7 @@ Intercepta TODAS las solicitudes HTTP antes de que lleguen a cualquier endpoint:
   2. Ruta pública -> deja pasar. Ruta sin política -> 403 (falla cerrado).
   3. Ruta protegida -> obtiene la identidad con get_current_user() (JWT RS256, Diego),
      pregunta al PDP y aplica la decisión: 403 si deniega, o deja pasar.
-  4. Registra cada decisión con log_event() (Diana).
+  4. Registra cada decisión con log_event() (Diana), incluidos los rechazos 401.
 
 El PEP no contiene reglas: solo hace cumplir lo que decide el PDP.
 Los endpoints no tienen checks de permisos propios; leen la decisión en request.state.authz.
@@ -84,6 +84,9 @@ class PEP:
         try:
             user = await run_in_threadpool(self.identify, request)
         except HTTPException as exc:
+            # Token ausente, inválido, expirado o con la sesión revocada (401).
+            await run_in_threadpool(self.audit, "autenticacion_rechazada", None, f"{recurso}:{accion}",
+                                    f"denegado:{exc.status_code}", ip)
             return await self._responder(scope, receive, send, exc.status_code, exc.detail, exc.headers)
 
         decision = policy.decidir(user, recurso, accion, {"ip": ip})

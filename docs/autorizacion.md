@@ -119,6 +119,7 @@ Reglas para Aileen:
 | tipo | cuándo | resultado |
 |---|---|---|
 | `acceso` | la política permite | `permitido` |
+| `autenticacion_rechazada` | ruta protegida sin token válido: ausente, inválido, expirado o sesión revocada (401) | `denegado:401` |
 | `intento_elevacion` | RBAC deniega (el rol no tiene ese permiso) | `denegado:rbac` |
 | `acceso_denegado` | ABAC deniega | `denegado:abac_horario` / `denegado:abac_ip` |
 | `ruta_sin_politica` | la ruta existe pero no está en la tabla | `denegado` |
@@ -156,5 +157,6 @@ Manuales contra el sistema levantado (`docker compose up`), con `B=https://local
 
 - **IP detrás de Docker**: desde el host, la API ve la IP del gateway de Docker (por ejemplo `172.20.0.1`), no la del cliente real. Por eso `172.16.0.0/12` está en las redes permitidas por defecto. **Antes de la auditoría cruzada (Fase 3)** hay que comprobar qué IP llega desde otra máquina de la red del laboratorio y ajustar `AUTHZ_REDES_ADMIN`. Si todas las conexiones externas llegan como el gateway, la regla ABAC-2 no distingue clientes y el equipo auditor podría reportarlo.
 - Cuando Aileen tenga los endpoints reales, ajustar rutas y recursos en `endpoints.py` y `policy.py`.
-- Cuando Diana tenga `audit_log`, el PEP ya llama a `log_event()`; no hace falta tocar nada.
+- Con `audit_log` de Diana, `log_event()` persiste los eventos del PEP. Si el registro falla, la solicitud responde 500 y no llega al endpoint: falla cerrado.
+- Los rechazos 401 se auditan. Muchas peticiones sin token hacen crecer `audit_log`; el rate limiting y la retención del log deben vigilarse.
 - `get_current_user()` se ejecuta dos veces en las rutas de Diego (PEP y `Depends`). Funciona, pero es una consulta extra a la BD; se puede optimizar reutilizando `request.state.authz`.
