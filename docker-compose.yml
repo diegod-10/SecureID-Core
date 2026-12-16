@@ -15,6 +15,7 @@ services:
       - dbpass:/dbpass:ro
       - ./app/db/init.sql:/docker-entrypoint-initdb.d/01-auth.sql:ro
       - ./app/db/02-negocio.sql:/docker-entrypoint-initdb.d/02-negocio.sql:ro
+      - ./app/db/03-audit.sql:/docker-entrypoint-initdb.d/03-audit.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d \"$$POSTGRES_DB\""]
       interval: 3s
