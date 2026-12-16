@@ -25,7 +25,7 @@ El inicializador genera claves RSA, una clave AES y contraseñas independientes 
 Repositorio oficial:
 https://github.com/diegod-10/SecureID-Core
 
-La rama main contiene los módulos integrados de autenticación, autorización infraestructura, endpoints de negocio, auditoría persistente y
+La rama main contiene los módulos integrados de autenticación, autorización, infraestructura, endpoints de negocio, auditoría persistente y
 aprovisionamiento del primer administrador.
 
 ### Distribución de responsabilidades
@@ -66,6 +66,10 @@ Las modificaciones se desarrollan en ramas independientes
 y se integran a main mediante Pull Requests revisados
 por los integrantes del equipo.
 
+
+## Interfaz web
+
+Con el sistema levantado, la interfaz está en https://127.0.0.1:8443/ y Swagger sigue en https://127.0.0.1:8443/docs. Permite registro, login con MFA opcional, recuperación de contraseña, documentos, reportes, gestión de roles y consulta de auditoría. El menú se adapta al rol, pero todas las decisiones las toma el PEP en el servidor. Detalles en [FRONTEND.md](FRONTEND.md).
 
 ## Aprovisionamiento del primer administrador
 
@@ -402,6 +406,6 @@ se encuentra disponible en los siguientes enlaces:
 | Autenticación, JWT, MFA y sesiones | [Autenticación](docs/autenticacion.md) |
 | Autorización, RBAC, ABAC y PEP | [Autorización](docs/autorizacion.md) |
 | Aprovisionamiento del primer administrador | [Aprovisionamiento](docs/aprovisionamiento.md) |
-
+| Interfaz web | [Interfaz](FRONTEND.md) |
 | Auditoría persistente y estructura de datos | [Esquema SQL](app/db/03-audit.sql) |
 | Endpoint de consulta de auditoría | [Implementación](app/audit/routes.py) |
